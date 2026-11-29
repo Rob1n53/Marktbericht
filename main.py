@@ -116,6 +116,15 @@ def main():
 
     # --- Aktien ------------------------------------------------------------
     print("Aktien …")
+    kurs_cache = {"EUR": 1.0, "USD": eurusd}
+
+    def wechselkurs(waehrung: str) -> float:
+        """Wie viele Einheiten der Währung ein Euro kostet (EUR = 1)."""
+        if kurs_cache.get(waehrung) is None:
+            s_fx = lade_wert(kurse, f"EUR{waehrung}=X", 1)
+            kurs_cache[waehrung] = float(s_fx.iloc[-1]) if s_fx is not None else float("nan")
+        return kurs_cache[waehrung]
+
     aktien, termine_firmen = [], []
     for x in cfg["aktien"]:
         e = {**x}
@@ -127,7 +136,7 @@ def main():
             e.update(df=df, perf=A.wertentwicklung(s), rb=A.rueckblick(df, schwelle), firma=firma,
                      bewertung=bew, gruende=gruende,
                      score=A.gesamt_score_aktie(float(df["kurs_score"].iloc[-1]), bew),
-                     kurs_eur=float(s.iloc[-1]) / eurusd if eurusd else float("nan"))
+                     kurs_eur=float(s.iloc[-1]) / wechselkurs(x.get("waehrung", "USD")))
             t = firma.get("zahlen_termin")
             if t is not None and not pd.isna(t):
                 termine_firmen.append({"datum": pd.Timestamp(t).tz_localize(None) if pd.Timestamp(t).tzinfo else pd.Timestamp(t),

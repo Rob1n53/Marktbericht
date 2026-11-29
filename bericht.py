@@ -134,14 +134,16 @@ def _karte(e, i, schwelle, art, web):
     extra = ""
     if art == "aktie":
         f = e["firma"]
+        w = e.get("waehrung", "USD")
         termin = f.get("zahlen_termin")
         termin_txt = f"{termin:%d.%m.%Y}" if termin is not None and not pd.isna(termin) else "–"
         extra = f"""
         <tr><td>KGV / erwartetes KGV</td><td class="n">{zahl(f.get('kgv'), 1)} / {zahl(f.get('kgv_erwartet'), 1)}</td></tr>
         <tr><td>Umsatz- / Gewinnwachstum</td><td class="n">{pct(f.get('umsatzwachstum'), 0)} / {pct(f.get('gewinnwachstum'), 0)}</td></tr>
-        <tr><td>Analysten-Kursziel (USD)</td><td class="n">{zahl(f.get('kursziel'))}</td></tr>
+        <tr><td>Analysten-Kursziel ({w})</td><td class="n">{zahl(f.get('kursziel'))}</td></tr>
         <tr><td>Nächste Quartalszahlen</td><td class="n">{termin_txt}</td></tr>"""
-        kurs_txt = f"{zahl(e['kurs_eur'])} € <small>({zahl(row['kurs'])} $)</small>"
+        kurs_txt = (f"{zahl(row['kurs'])} €" if w == "EUR"
+                    else f"{zahl(e['kurs_eur'])} € <small>({zahl(row['kurs'])} {w})</small>")
     else:
         kurs_txt = f"{zahl(row['kurs'])} €"
 

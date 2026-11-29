@@ -1,0 +1,59 @@
+name: Markt-Bericht
+
+on:
+  schedule:
+    # Mo–Fr 05:37 UTC = 06:37 Uhr (Winter) / 07:37 Uhr (Sommer).
+    # Bewusst nicht zur vollen Stunde – dann startet GitHub zuverlässiger.
+    - cron: "37 5 * * 1-5"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  bericht:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r requirements.txt
+
+      - name: Bericht erstellen
+        run: python main.py --ausgabe ausgabe
+
+      # Zuerst die E-Mail – damit sie auch kommt, wenn die Webseite mal hakt.
+      - name: Benachrichtigung per E-Mail
+        if: hashFiles('ausgabe/senden.txt') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '\n\n@%s – dein neuer Bericht ist da.\n' "${{ github.repository_owner }}" >> ausgabe/zusammenfassung.md
+          gh label create marktbericht --color 0969da --description "Markt-Bericht" --force
+          gh issue create --title "$(cat ausgabe/titel.txt)" \
+                          --body-file ausgabe/zusammenfassung.md \
+                          --label marktbericht
+
+      # Danach die Webseite. Fehler hier stoppen nichts mehr.
+      - uses: actions/configure-pages@v5
+        continue-on-error: true
+      - uses: actions/upload-pages-artifact@v4
+        continue-on-error: true
+        with:
+          path: ausgabe
+      - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
